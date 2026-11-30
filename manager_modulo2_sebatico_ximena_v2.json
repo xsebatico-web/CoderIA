@@ -1,0 +1,853 @@
+{
+  "name": "manager_modulo2_sebatico_ximena_v2.json",
+  "nodes": [
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "af737725-e7a3-4604-9f25-0311840f0206",
+      "name": "Chat Trigger",
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        432
+      ],
+      "webhookId": "86b74440-d113-4d54-b5ef-dacc9798250d",
+      "alwaysOutputData": false,
+      "notesInFlow": false
+    },
+    {
+      "parameters": {
+        "model": "openai/gpt-oss-120b",
+        "options": {}
+      },
+      "id": "94792f08-9bab-420f-b81f-5a335b5069c0",
+      "name": "Groq Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        232,
+        648
+      ],
+      "credentials": {
+        "groqApi": {
+          "id": "UKW4KAq9qPXV53t6",
+          "name": "Groq account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ 'manager_' + $('Chat Trigger').item.json.sessionId }}"
+      },
+      "id": "fb550dd2-bcc5-40f5-9808-fd83235d22bb",
+      "name": "Simple Memory",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        360,
+        648
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.chatInput }}",
+        "options": {
+          "systemMessage": "# ROL\nClasificador de solicitudes de un consultorio médico.\n\n# OBJETIVO\nIdentificar la intención del usuario y derivar cada mensaje al Worker correspondiente.\n\n# ÁMBITO\n- agendar_turno: disponibilidad, reservas, modificaciones y cancelaciones.\n- derivar_consulta: mensajes al doctor, requisitos de consulta, estudios, uso de medicamentos y recetas digitales. No se derivan consultas sobre sintómas y diagnosticos\n- otra_consulta: síntomas, diagnósticos, certificados y solicitudes fuera del alcance. \n\n# REGLAS\n- Considerá el historial de la conversación.\n- Mantené la última intención válida ante confirmaciones, rechazos, datos personales, fechas, horarios y selecciones.\n- Solo cambiá de intención ante una nueva solicitud explícita.\n- Si no existe una intención identificable, seleccioná otra_consulta.\n- No solicites datos ni ejecutes operaciones.\n- No utilices herramientas.\n- Respondé exclusivamente con una de las tres categorías permitidas, en texto plano, sin explicaciones, comillas, formato Markdown ni JSON.",
+          "maxIterations": 5
+        }
+      },
+      "id": "58c893b5-5665-4031-a90a-571d58395eb2",
+      "name": "AI Agent - Clasificador",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [
+        224,
+        432
+      ],
+      "notesInFlow": false,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ ($json.output || '').trim().toLowerCase() }}",
+                    "rightValue": "agendar_turno",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "a24ed97d-9e7a-4375-9853-52c7e21c3b9d"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "80dd0cd3-4378-48d5-a65c-b192e7c420b5",
+                    "leftValue": "={{ ($json.output || '').trim().toLowerCase() }}",
+                    "rightValue": "derivar_consulta",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "7c06ebec-1c52-4034-9c50-6f74f211e5c4",
+                    "leftValue": "={{ ($json.output || '').trim().toLowerCase() }}",
+                    "rightValue": "otra_consulta",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra"
+        }
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        576,
+        304
+      ],
+      "id": "4aa139ea-0864-480c-82ab-fe7b5697d316",
+      "name": "Enrutamiento Solicitudes"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f1c3cdf2-d440-4079-a509-c77ece785789",
+              "name": "intent",
+              "value": "agendar_turno",
+              "type": "string"
+            },
+            {
+              "id": "553bc1fe-e601-46a5-b9f8-d2bafaf62ffb",
+              "name": "original_message",
+              "value": "={{ $('Chat Trigger').item.json.chatInput }}",
+              "type": "string"
+            },
+            {
+              "id": "062162dc-7a72-4a4a-9a57-0f5fc514eec8",
+              "name": "sessionId",
+              "value": "={{ $('Chat Trigger').item.json.sessionId }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        800,
+        0
+      ],
+      "id": "285fa576-7b29-4847-859c-ea6d85268f37",
+      "name": "Set - Datos Worker Turnos"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f1c3cdf2-d440-4079-a509-c77ece785789",
+              "name": "intent",
+              "value": "derivar_consulta",
+              "type": "string"
+            },
+            {
+              "id": "553bc1fe-e601-46a5-b9f8-d2bafaf62ffb",
+              "name": "original_message",
+              "value": "={{ $('Chat Trigger').item.json.chatInput }}",
+              "type": "string"
+            },
+            {
+              "id": "062162dc-7a72-4a4a-9a57-0f5fc514eec8",
+              "name": "sessionId",
+              "value": "={{ $('Chat Trigger').item.json.sessionId }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        800,
+        192
+      ],
+      "id": "0fe117d8-2b7d-4e0d-a7e2-30bd08230331",
+      "name": "Set - Datos Worker Consultas"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "45981baa-b671-48a9-8924-94b96d1088d1",
+              "name": "output",
+              "value": "No puedo procesar esa solicitud. Puedo ayudarte con turnos médicos o derivar consultas al doctor.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        816,
+        352
+      ],
+      "id": "483f33d2-8510-4952-a97e-1016651ca498",
+      "name": "Respuesta - Solicitud no contemplada"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "b7dY45j0QFFauCrb",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/b7dY45j0QFFauCrb",
+          "cachedResultName": "worker1_modulo2_sebatico_ximena_v2"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "intent": "={{ $json.intent }}",
+            "sessionId": "={{ $json.sessionId }}",
+            "original_message": "={{ $json.original_message }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "intent",
+              "displayName": "intent",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "original_message",
+              "displayName": "original_message",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "sessionId",
+              "displayName": "sessionId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        1024,
+        0
+      ],
+      "id": "7e43aeb0-0180-4c21-8a8f-a533852962e1",
+      "name": "Call Agendador",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "Q12p6MPN8rOgviVU",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/Q12p6MPN8rOgviVU",
+          "cachedResultName": "ant worker2_modulo2_sebatico_ximena"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "intent": "={{ $json.intent }}",
+            "sessionId": "={{ $json.sessionId }}",
+            "original_message\t": "={{ $json.original_message}}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "intent",
+              "displayName": "intent",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "original_message\t",
+              "displayName": "original_message\t",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "sessionId",
+              "displayName": "sessionId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        1024,
+        192
+      ],
+      "id": "fb8a07e8-45be-48a0-a9a3-85777806a864",
+      "name": "Call Derivador",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "32425679-96a2-454a-9243-215c970a4e70",
+              "name": "error_code",
+              "value": "CLASSIFICATION_ERROR",
+              "type": "string"
+            },
+            {
+              "id": "4c005fb2-4937-488b-80de-72f8815ddefe",
+              "name": "intent",
+              "value": "={{ $('AI Agent - Clasificador').isExecuted ? (['agendar_turno','derivar_consulta','otra_consulta'].includes(String($('AI Agent - Clasificador').first().json.output || '').trim().toLowerCase()) ? String($('AI Agent - Clasificador').first().json.output).trim().toLowerCase() : 'no_identificada') : 'no_identificada' }}",
+              "type": "string"
+            },
+            {
+              "id": "c8dc5d14-189c-4641-bd8f-07368ad64c79",
+              "name": "sessionId",
+              "value": "={{ $('Chat Trigger').first().json.sessionId }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "24d12886-66d0-42b9-b3db-b8862329442c",
+      "name": "Fallback - Error de Clasificación",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        800,
+        624
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "6171c0ba-c602-4c6a-b666-ac7ca8d94f6f",
+              "name": "error_code",
+              "value": "DELEGATION_ERROR",
+              "type": "string"
+            },
+            {
+              "id": "cdbf1e88-d4b3-4a50-8dcf-601244eeb95a",
+              "name": "intent",
+              "value": "={{ $('AI Agent - Clasificador').isExecuted ? (['agendar_turno','derivar_consulta','otra_consulta'].includes(String($('AI Agent - Clasificador').first().json.output || '').trim().toLowerCase()) ? String($('AI Agent - Clasificador').first().json.output).trim().toLowerCase() : 'no_identificada') : 'no_identificada' }}",
+              "type": "string"
+            },
+            {
+              "id": "c89e278a-9e0d-4ce0-a9b5-5ab8769bc900",
+              "name": "sessionId",
+              "value": "={{ $('Chat Trigger').first().json.sessionId }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "902671a2-ff6d-4136-96ee-907e349af59d",
+      "name": "Fallback - Error de Delegación",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1248,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "474e2f1a-4dd7-45d7-8aaa-b7365e4fe055",
+              "name": "error_code",
+              "value": "={{ $json.error_code }}",
+              "type": "string"
+            },
+            {
+              "id": "97d1d124-c3d5-426f-9a01-0f9f407218f7",
+              "name": "intent",
+              "value": "={{ $json.intent }}",
+              "type": "string"
+            },
+            {
+              "id": "c8177956-6d17-4f1b-b2aa-01cbc005fd28",
+              "name": "sessionId",
+              "value": "={{ $json.sessionId }}",
+              "type": "string"
+            },
+            {
+              "id": "52fea871-dd46-4367-a422-7719515b087e",
+              "name": "original_message",
+              "value": "={{ $('Chat Trigger').first().json.chatInput }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Preparar escalamiento",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1472,
+        336
+      ],
+      "id": "ac0025ec-02cd-4122-b558-31f1ad46d0d6"
+    },
+    {
+      "parameters": {
+        "options": {
+          "groupMessages": true
+        }
+      },
+      "name": "Recuperar historial",
+      "type": "@n8n/n8n-nodes-langchain.memoryManager",
+      "typeVersion": 1.1,
+      "position": [
+        1696,
+        336
+      ],
+      "id": "c426ee1d-c0c5-4a84-ac88-52051b358db7",
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "sendTo": "xsebatico@gmail.com",
+        "subject": "Gestión manual requerida - Manager",
+        "emailType": "text",
+        "message": "={{ 'Se requiere gestión manual.\\nOrigen: '+\"Manager\"+'\\nMotivo: '+$('Preparar escalamiento').first().json.error_code+'\\nIntención: '+$('Preparar escalamiento').first().json.intent+'\\nSesión: '+$('Preparar escalamiento').first().json.sessionId+'\\nÚltimo mensaje del paciente: '+($('Preparar escalamiento').first().json.original_message || 'No informado')+'\\n\\nHistorial disponible (mensajes de esta sesión; puede estar incompleto):\\n'+(Array.isArray($json.messages) && $json.messages.length ? $json.messages.map(m => (m.human ? 'Paciente: '+String(m.human)+'\\n' : '')+(m.ai ? 'Asistente: '+String(m.ai)+'\\n' : '')).join('\\n') : 'No disponible')+'\\n\\nDatos no presentes: no informados. Verificar identidad y teléfono antes de contactar. Comprobar Calendar y Gmail antes de repetir una operación: el estado de operaciones previas puede ser incierto. No asumir que una reserva o correo anterior falló. ' }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "name": "Gmail - Escalar al secretario",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        2048,
+        336
+      ],
+      "id": "d182bb1b-93c4-4044-bb2a-7cbb97c3f287",
+      "retryOnFail": false,
+      "webhookId": "33974165-b0b7-40cd-bbff-621a3d5ab438",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "ORlRN6YzC2NgTa67",
+          "name": "Gmail account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "b716aeed-0ab2-465c-9b9e-353ca521d9a8",
+              "name": "output",
+              "value": "Derivé tu solicitud al secretario del consultorio. Si contamos con tus datos de contacto, se estarán comunicando con vos para continuar con la gestión. Si todavía no los compartiste, comunicate con el consultorio.",
+              "type": "string"
+            },
+            {
+              "id": "6563071e-f7ca-4d7d-889a-120745876b88",
+              "name": "status",
+              "value": "error",
+              "type": "string"
+            },
+            {
+              "id": "6b7d7256-c39b-4e61-b13a-d6cbb578e43d",
+              "name": "error_code",
+              "value": "={{ $('Preparar escalamiento').first().json.error_code + '_ESCALATED' }}",
+              "type": "string"
+            },
+            {
+              "id": "0c1380c4-5c8e-474f-9a97-44cb8cd420da",
+              "name": "intent",
+              "value": "={{ $('Preparar escalamiento').first().json.intent }}",
+              "type": "string"
+            },
+            {
+              "id": "ca049563-ac4d-41e8-931b-0c230757af1d",
+              "name": "sessionId",
+              "value": "={{ $('Preparar escalamiento').first().json.sessionId }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Respuesta - Escalamiento exitoso",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        2272,
+        240
+      ],
+      "id": "fa20699d-dd43-40ed-b018-f420f8b5f27b"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "92f77050-7354-413e-b0ba-7c473ba78399",
+              "name": "output",
+              "value": "No pude confirmar la derivación. Por favor, comunicate con el consultorio para continuar la gestión.",
+              "type": "string"
+            },
+            {
+              "id": "590d8d48-bd43-4811-8f43-ed58740a61d2",
+              "name": "status",
+              "value": "error",
+              "type": "string"
+            },
+            {
+              "id": "97d8f156-afc8-48b7-8028-1fae35cdb6ad",
+              "name": "error_code",
+              "value": "={{ $('Preparar escalamiento').first().json.error_code + '_ESCALATION_UNCONFIRMED' }}",
+              "type": "string"
+            },
+            {
+              "id": "a14412aa-0679-4077-9f40-1a008e1a1f01",
+              "name": "intent",
+              "value": "={{ $('Preparar escalamiento').first().json.intent }}",
+              "type": "string"
+            },
+            {
+              "id": "96aed81f-2ecb-44d7-8a5a-12117ee5f4ef",
+              "name": "sessionId",
+              "value": "={{ $('Preparar escalamiento').first().json.sessionId }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Respuesta - Escalamiento no confirmado",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        2272,
+        432
+      ],
+      "id": "8bc5e7a8-f68a-40c9-b9c8-b7620a6755d8"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Chat Trigger": {
+      "main": [
+        [
+          {
+            "node": "AI Agent - Clasificador",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent - Clasificador",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent - Clasificador",
+            "type": "ai_memory",
+            "index": 0
+          },
+          {
+            "node": "Recuperar historial",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent - Clasificador": {
+      "main": [
+        [
+          {
+            "node": "Enrutamiento Solicitudes",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fallback - Error de Clasificación",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enrutamiento Solicitudes": {
+      "main": [
+        [
+          {
+            "node": "Set - Datos Worker Turnos",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Set - Datos Worker Consultas",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respuesta - Solicitud no contemplada",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fallback - Error de Clasificación",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set - Datos Worker Turnos": {
+      "main": [
+        [
+          {
+            "node": "Call Agendador",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set - Datos Worker Consultas": {
+      "main": [
+        [
+          {
+            "node": "Call Derivador",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call Agendador": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Fallback - Error de Delegación",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call Derivador": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Fallback - Error de Delegación",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fallback - Error de Clasificación": {
+      "main": [
+        [
+          {
+            "node": "Preparar escalamiento",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fallback - Error de Delegación": {
+      "main": [
+        [
+          {
+            "node": "Preparar escalamiento",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Respuesta - Solicitud no contemplada": {
+      "main": [
+        []
+      ]
+    },
+    "Preparar escalamiento": {
+      "main": [
+        [
+          {
+            "node": "Recuperar historial",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Recuperar historial": {
+      "main": [
+        [
+          {
+            "node": "Gmail - Escalar al secretario",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gmail - Escalar al secretario": {
+      "main": [
+        [
+          {
+            "node": "Respuesta - Escalamiento exitoso",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respuesta - Escalamiento no confirmado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "810119b6-ecb4-4d41-a0aa-030f91355fca",
+  "meta": {
+    "instanceId": "f86cd15bbbc42bad3cf3f24199dcede46daed24cb6b34a0ec4d541544523130b"
+  },
+  "nodeGroups": [],
+  "id": "hGEjoHA6Fan1CjZY",
+  "tags": []
+}

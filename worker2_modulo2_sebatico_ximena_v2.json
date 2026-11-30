@@ -1,0 +1,556 @@
+{
+  "name": "worker2_modulo2_sebatico_ximena_v2",
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "intent"
+            },
+            {
+              "name": "original_message"
+            },
+            {
+              "name": "sessionId"
+            }
+          ]
+        }
+      },
+      "id": "9956195d-6508-4771-a02d-9c60437a8dc8",
+      "name": "When Executed by Another Workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.original_message }}",
+        "options": {
+          "systemMessage": "# ROL\nSecretario de consultorio médico. Respondé en español, breve y claro.\n\n# OBJETIVO\nTransmitir consultas y solicitudes del paciente al doctor.\n\n# ÁMBITO\nMensajes al doctor, requisitos de consulta, estudios, uso de medicamentos y recetas digitales.\n\n# HERRAMIENTAS\nGmail Derivar Consulta: enviar la solicitud al doctor.\n\n# REGLAS\n- Datos obligatorios: nombre y apellido, DNI, teléfono y consulta.\n- Pedí solo los datos faltantes y conservá el contexto.\n- Confirmá con el paciente el mensaje antes de enviarlo.\n- Enviá la solicitud una sola vez.\n- Confirmá la derivación únicamente si Gmail devuelve éxito. Si falla, informalo.\n\n# RESTRICCIONES\nNo diagnostiques, indiques tratamientos, emitas recetas ni gestiones turnos. No inventes datos ni plazos de respuesta.\nUsá solo las herramientas disponibles. Respondé en texto natural, no JSON.\n\n# ESCALAMIENTO TÉCNICO\nSi una herramienta falla o no podés verificar si una operación se completó por un fallo técnico, detené la gestión y devolvé exclusivamente ESCALAR_SECRETARIO. No reintentes operaciones de escritura ni envíes otro correo de contingencia desde el agente. No uses esta señal por datos faltantes, fechas inválidas o falta de disponibilidad. La ruta externa se encargará de notificar al secretario.",
+          "maxIterations": 5
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        288,
+        128
+      ],
+      "id": "d63d9426-7571-4b45-b138-8471dccca1da",
+      "name": "AI Agent - Derivador",
+      "retryOnFail": false,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "model": "openai/gpt-oss-120b",
+        "options": {}
+      },
+      "id": "8fe893be-de0b-4f46-a430-6e7bc04576af",
+      "name": "Groq Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        232,
+        344
+      ],
+      "credentials": {
+        "groqApi": {
+          "id": "UKW4KAq9qPXV53t6",
+          "name": "Groq account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ 'consultas_' + $('When Executed by Another Workflow').item.json.sessionId }}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.4,
+      "position": [
+        360,
+        344
+      ],
+      "id": "e2e0e330-5e9c-416e-a38a-63d7159fe7df",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Enviar al doctor una consulta confirmada por el paciente, con sus datos completos.",
+        "sendTo": "xsebatico@gmail.com",
+        "subject": "={{ $fromAI('Subject', 'Consulta del paciente - Nombre y apellido', 'string') }}",
+        "emailType": "text",
+        "message": "={{ $fromAI('Message', 'Nombre, DNI, teléfono y consulta confirmada', 'string') }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmailTool",
+      "typeVersion": 2.2,
+      "position": [
+        488,
+        344
+      ],
+      "id": "866358a7-4c30-4a41-90e0-eff87b2de276",
+      "name": "Gmail - Derivar Consulta",
+      "webhookId": "09bcec5d-11ad-4a2a-8766-dc785da4dad0",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "ORlRN6YzC2NgTa67",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c71b3343-79e7-4431-b629-8ecc57e303e4",
+              "name": "output",
+              "value": "={{ $json.output }}",
+              "type": "string"
+            },
+            {
+              "id": "b5286315-c1dd-4643-8a95-ede8a3aaa74e",
+              "name": "intent",
+              "value": "={{ $('When Executed by Another Workflow').item.json.intent }}",
+              "type": "string"
+            },
+            {
+              "id": "8b02274a-dee7-4da7-ac70-e9981c00a05c",
+              "name": "sessionId",
+              "value": "={{ $('When Executed by Another Workflow').item.json.sessionId }}",
+              "type": "string"
+            },
+            {
+              "id": "9b700aed-ca50-4519-934f-744843d02d0a",
+              "name": "status",
+              "value": "success",
+              "type": "string"
+            },
+            {
+              "id": "b09a431e-b68f-4b32-986b-ff94e83ab64c",
+              "name": "error_code",
+              "value": "",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        912,
+        0
+      ],
+      "id": "8035588a-da6a-49e8-b3e9-a0e0e6f54db0",
+      "name": "Respuesta Manager"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "5441ddcb-a3ff-437d-a49f-d4c7f55f6613",
+              "name": "error_code",
+              "value": "DERIVATION_ERROR",
+              "type": "string"
+            },
+            {
+              "id": "a9d30159-a3a8-4d0e-af14-27a4ee912979",
+              "name": "intent",
+              "value": "={{ $('When Executed by Another Workflow').first().json.intent }}",
+              "type": "string"
+            },
+            {
+              "id": "c8e8b85a-6c54-4cff-a50f-d045aca33ddb",
+              "name": "sessionId",
+              "value": "={{ $('When Executed by Another Workflow').first().json.sessionId }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        912,
+        224
+      ],
+      "id": "eb4cefcc-56f4-4131-901d-3ef389f42e6f",
+      "name": "Fallback - Error de Derivación"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "dec0ee71-6de6-4a5f-bdb3-4cc955d3b947",
+              "leftValue": "={{ String($json.output || '').trim() }}",
+              "rightValue": "ESCALAR_SECRETARIO",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "¿Escalamiento técnico?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        688,
+        48
+      ],
+      "id": "41cda3e8-9740-435e-847f-9405a18c880b"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "56599491-9c7e-4a41-bc53-07a15a5589c2",
+              "name": "error_code",
+              "value": "={{ $json.error_code }}",
+              "type": "string"
+            },
+            {
+              "id": "57fbb931-eb79-45b7-aced-c9134da95608",
+              "name": "intent",
+              "value": "={{ $json.intent }}",
+              "type": "string"
+            },
+            {
+              "id": "90e76208-bcc3-4554-90f2-4d5ede6575a4",
+              "name": "sessionId",
+              "value": "={{ $json.sessionId }}",
+              "type": "string"
+            },
+            {
+              "id": "44709d2f-3d6d-482a-a065-778c2075a3dc",
+              "name": "original_message",
+              "value": "={{ $('When Executed by Another Workflow').first().json.original_message }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Preparar escalamiento",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1136,
+        224
+      ],
+      "id": "7c46a309-ff15-4823-92cb-2f999fdd3995"
+    },
+    {
+      "parameters": {
+        "options": {
+          "groupMessages": true
+        }
+      },
+      "name": "Recuperar historial",
+      "type": "@n8n/n8n-nodes-langchain.memoryManager",
+      "typeVersion": 1.1,
+      "position": [
+        1360,
+        224
+      ],
+      "id": "f3b3551f-9628-4216-a6af-122f822df130",
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "sendTo": "xsebatico@gmail.com",
+        "subject": "Gestión manual requerida - Consultas",
+        "emailType": "text",
+        "message": "={{ 'Se requiere gestión manual.\\nOrigen: '+\"Worker 2 - Derivador\"+'\\nMotivo: '+$('Preparar escalamiento').first().json.error_code+'\\nIntención: '+$('Preparar escalamiento').first().json.intent+'\\nSesión: '+$('Preparar escalamiento').first().json.sessionId+'\\nÚltimo mensaje del paciente: '+($('Preparar escalamiento').first().json.original_message || 'No informado')+'\\n\\nHistorial disponible (mensajes de esta sesión; puede estar incompleto):\\n'+(Array.isArray($json.messages) && $json.messages.length ? $json.messages.map(m => (m.human ? 'Paciente: '+String(m.human)+'\\n' : '')+(m.ai ? 'Asistente: '+String(m.ai)+'\\n' : '')).join('\\n') : 'No disponible')+'\\n\\nDatos no presentes: no informados. Verificar identidad y teléfono antes de contactar. Comprobar Calendar y Gmail antes de repetir una operación: el estado de operaciones previas puede ser incierto. No asumir que una reserva o correo anterior falló. ' }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "name": "Gmail - Escalar al secretario",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1712,
+        224
+      ],
+      "id": "0512be58-28f0-4ab9-968f-2997df821010",
+      "retryOnFail": false,
+      "webhookId": "5fd13231-368e-42af-b3f9-ce54026fec27",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "ORlRN6YzC2NgTa67",
+          "name": "Gmail account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "5c028895-ef47-4568-8061-41829c3eaf72",
+              "name": "output",
+              "value": "Derivé tu solicitud al secretario del consultorio. Si contamos con tus datos de contacto, se estarán comunicando con vos para continuar con la gestión. Si todavía no los compartiste, comunicate con el consultorio.",
+              "type": "string"
+            },
+            {
+              "id": "c26dd821-1acf-402a-8db3-26f93864f78d",
+              "name": "status",
+              "value": "error",
+              "type": "string"
+            },
+            {
+              "id": "4f92cb13-3475-4381-aa2d-9d6527e0d3cd",
+              "name": "error_code",
+              "value": "={{ $('Preparar escalamiento').first().json.error_code + '_ESCALATED' }}",
+              "type": "string"
+            },
+            {
+              "id": "5763d7f8-ed05-419a-b990-95d51d49be1c",
+              "name": "intent",
+              "value": "={{ $('Preparar escalamiento').first().json.intent }}",
+              "type": "string"
+            },
+            {
+              "id": "4c05ba88-2f79-4940-bcbf-8af286df0b9b",
+              "name": "sessionId",
+              "value": "={{ $('Preparar escalamiento').first().json.sessionId }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Respuesta - Escalamiento exitoso",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1936,
+        128
+      ],
+      "id": "1957d5a0-bb39-4e08-9206-75b4f2384dc8"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "717f6efd-67a2-487a-a6b9-ed1ed577b6db",
+              "name": "output",
+              "value": "No pude confirmar la derivación. Por favor, comunicate con el consultorio para continuar la gestión.",
+              "type": "string"
+            },
+            {
+              "id": "8e866d5b-3f18-4941-8040-c2a2a894dbc9",
+              "name": "status",
+              "value": "error",
+              "type": "string"
+            },
+            {
+              "id": "6aa4a9ec-0290-40fc-b769-105b74b25265",
+              "name": "error_code",
+              "value": "={{ $('Preparar escalamiento').first().json.error_code + '_ESCALATION_UNCONFIRMED' }}",
+              "type": "string"
+            },
+            {
+              "id": "a9e56b82-de9f-4a5f-9dea-f34494e68817",
+              "name": "intent",
+              "value": "={{ $('Preparar escalamiento').first().json.intent }}",
+              "type": "string"
+            },
+            {
+              "id": "4def204a-d040-4760-a496-01b0674b4811",
+              "name": "sessionId",
+              "value": "={{ $('Preparar escalamiento').first().json.sessionId }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Respuesta - Escalamiento no confirmado",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1936,
+        320
+      ],
+      "id": "0584a828-6192-4376-a7d3-2128fa25f2df"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "AI Agent - Derivador",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent - Derivador",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent - Derivador",
+            "type": "ai_memory",
+            "index": 0
+          },
+          {
+            "node": "Recuperar historial",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gmail - Derivar Consulta": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent - Derivador",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent - Derivador": {
+      "main": [
+        [
+          {
+            "node": "¿Escalamiento técnico?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fallback - Error de Derivación",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Escalamiento técnico?": {
+      "main": [
+        [
+          {
+            "node": "Fallback - Error de Derivación",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respuesta Manager",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fallback - Error de Derivación": {
+      "main": [
+        [
+          {
+            "node": "Preparar escalamiento",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar escalamiento": {
+      "main": [
+        [
+          {
+            "node": "Recuperar historial",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Recuperar historial": {
+      "main": [
+        [
+          {
+            "node": "Gmail - Escalar al secretario",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gmail - Escalar al secretario": {
+      "main": [
+        [
+          {
+            "node": "Respuesta - Escalamiento exitoso",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respuesta - Escalamiento no confirmado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "e4b18a01-ded4-4cba-9eee-0c16e80d7253",
+  "meta": {
+    "instanceId": "f86cd15bbbc42bad3cf3f24199dcede46daed24cb6b34a0ec4d541544523130b"
+  },
+  "nodeGroups": [],
+  "id": "d7UWPEzwGrHeW1eM",
+  "tags": []
+}
